@@ -7,12 +7,14 @@
 // Arduino IDE: Schets > Bibliotheek gebruiken > .ZIP-bibliotheek toevoegen > kies de map code/lib/lf_core,
 // en daarna hetzelfde voor code/lib/lf_esp32.
 //
-// Typ "help" in de seriële monitor (115200) of in een TCP-terminal naar 192.168.4.1:23.
+// Bediening: gsm verbinden met wifi "linefollower" en http://192.168.4.1 openen (pagina: code/web/index.html).
+// Of typ "help" in de seriële monitor (115200) of in een TCP-terminal naar 192.168.4.1:23.
 #include "board.h"
 #include "lf_core.h"
 #include "hw.h"
 #include "comms.h"
 #include "opslag.h"
+#include "web.h"
 
 enum Toestand { STIL, RIJDEN, KALIBREREN };
 static Toestand toestand = STIL;
@@ -23,6 +25,7 @@ static float vbat = 7.4f, v_links = 0, v_rechts = 0;
 static uint32_t t_vorige = 0, cyclus_max_us = 0, n_cycli = 0;
 static float t_kwijt = 0, t_laagbat = 0;
 static char tekst[1200];
+static uint32_t cyclus_max_web = 0;   // langste rekentijd sinds de vorige /api/status
 static bool te_bewaren = false;   // parameter gewijzigd tijdens het rijden: bewaren zodra de robot stopt
 
 static const char *HELP =
@@ -138,6 +141,36 @@ static void commando(char *regel) {
   else { comms::schrijf("onbekend commando, typ 'help'\n"); }
 }
 
+// Live meetwaarden voor de webpagina (JSON). Rekent de normalisatie zelf uit, zonder de sensortoestand te wijzigen.
+static int status_json(char *buf, int len) {
+  const lf::Kalibratie &k = regelaar.sensor.kal;
+  float norm[lf::N_SENSOR];
+  int n_zwart = 0;
+  for (int i = 0; i < lf::N_SENSOR; i++) {
+    float bereik = k.wit[i] - k.zwart[i];
+    float v = 1000.0f * (k.wit[i] - refl[i]) / (bereik < 1 ? 1 : bereik);
+    norm[i] = v < 0 ? 0 : (v > 1000 ? 1000 : v);
+    if (norm[i] > regelaar.p.lijn_drempel) n_zwart++;
+  }
+  int p = snprintf(buf, len, "{\"t\":%d,\"vbat\":%.2f,\"vmin\":%.2f,\"pos\":%.1f,\"lijn\":%s,\"kruis\":%s,"
+                   "\"vl\":%.2f,\"vr\":%.2f,\"encl\":%d,\"encr\":%d,\"cyc\":%lu,\"cycmax\":%lu",
+                   (int)toestand, vbat, regelaar.p.vbat_min, laatste.positie_mm, laatste.lijn ? "true" : "false",
+                   n_zwart >= lf::N_SENSOR - 1 ? "true" : "false", v_links, v_rechts, hw::encoder_tellen(0),
+                   hw::encoder_tellen(1), (unsigned long)regelaar.p.cyclus_us, (unsigned long)cyclus_max_web);
+  cyclus_max_web = 0;
+  const float *rij[4] = {norm, refl, k.wit, k.zwart};
+  const char *naam[4] = {"norm", "refl", "kw", "kz"};
+  for (int r = 0; r < 4; r++) {
+    p += snprintf(buf + p, len - p, ",\"%s\":[", naam[r]);
+    for (int i = 0; i < lf::N_SENSOR; i++) p += snprintf(buf + p, len - p, "%s%.0f", i ? "," : "", rij[r][i]);
+    p += snprintf(buf + p, len - p, "]");
+  }
+  p += snprintf(buf + p, len - p, ",\"inv\":{");
+  for (int i = 0; i < hw::N_OMK; i++) p += snprintf(buf + p, len - p, "%s\"%s\":%d", i ? "," : "", hw::OMK_NAAM[i], hw::omkeer[i]);
+  p += snprintf(buf + p, len - p, "}}");
+  return p;
+}
+
 void setup() {
   comms::init();
   hw::sensoren_init();
@@ -148,11 +181,13 @@ void setup() {
   opslag::laad_omkeer(hw::omkeer, hw::N_OMK);
   hw::led(20, 0, 0);
   t_vorige = micros();
-  Serial.println("linefollower klaar. Typ 'help'.");
+  web::init(commando, status_json, regelaar.p);
+  Serial.println("linefollower klaar. Gsm: wifi 'linefollower', dan http://192.168.4.1  |  of typ 'help'.");
 }
 
 void loop() {
   if (char *regel = comms::lees_regel()) commando(regel);
+  web::loop();                                         // bedieningspagina (niet-blokkerend)
   if (hw::knop()) { if (toestand == RIJDEN) stop("knop"); else start(); }
 
   uint32_t nu = micros();
@@ -192,4 +227,5 @@ void loop() {
   }
   uint32_t duur = micros() - nu;
   if (duur > cyclus_max_us) cyclus_max_us = duur;
+  if (duur > cyclus_max_web) cyclus_max_web = duur;
 }

@@ -22,6 +22,24 @@ De buck voedt de ESP32 via de 3V3-pin. Zit de USB-kabel erin terwijl de robot aa
    - laptop: PuTTY, verbindingstype "Raw"
 4. Typ een commando en druk op enter. Het antwoord verschijnt in de terminal.
 
+#### bedienen met de gsm (aanrader)
+1. Robot aan (SW1), gsm verbinden met wifi **linefollower** (wachtwoord **lijnvolger2026**).
+2. De bedieningspagina opent vanzelf. Zo niet: surf naar **http://192.168.4.1** (of http://linefollower.local).
+3. Tabbladen:
+   - **Rijden**: START/STOP, batterijspanning, live positie van de lijn onder de 8 sensoren, snelle schuifjes voor `vbocht`, `vrecht`, `kp`, `kd`.
+   - **Kalibratie**: wit/zwart kalibreren met 1 tik, of `cal` en de robot over de lijn schuiven. Wordt automatisch bewaard.
+   - **Parameters**: alle parameters met schuif + invulveld, min/max en uitleg. Elke wijziging wordt meteen bewaard.
+   - **Test**: motoren apart laten draaien, sensor/motor/encoder omkeren, terminal voor alle commando's.
+- Testen op de pc zonder robot: `py -3 code/web/nep_robot.py` en open http://localhost:8080.
+
+#### nieuwe firmware uploaden zonder USB (wifi)
+De USB-poort is na het monteren van de sensor moeilijk bereikbaar. De firmware kan daarom via wifi:
+1. Robot aan, **pc** verbonden met wifi **linefollower**.
+2. In `code/`: `.\upload.ps1 finaal -Wifi` (compileert en stuurt de firmware naar http://192.168.4.1/update; de robot herstart vanzelf).
+3. Of met de browser: http://192.168.4.1/update, gebruiker `lf`, wachtwoord = wifi-wachtwoord, kies `linefollower.ino.bin`.
+- Mislukt een wifi-upload, dan blijft de vorige firmware gewoon werken (2 app-partities).
+- Noodweg als de firmware niet meer opstart: USB-poort, of een USB-serieeladapter op GPIO43/44 met GPIO0 aan GND bij reset.
+
 #### commando's
 debug [on/off] (meetwaarden doorsturen); `debug` alleen = cyclustijd + rekentijd  
 start  

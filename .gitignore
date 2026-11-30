@@ -6,3 +6,6 @@ simulatie/*.pdb
 simulatie/*.lib
 simulatie/baan_*.npz
 __pycache__/
+
+# arduino-cli build-uitvoer
+**/build/

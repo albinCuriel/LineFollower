@@ -11,7 +11,8 @@ param(
   [Parameter(Mandatory = $true)][string]$Sketch,
   [string]$Poort = "",
   [switch]$Monitor,
-  [switch]$EnkelCompileren
+  [switch]$EnkelCompileren,
+  [switch]$Wifi            # zonder USB: pc verbonden met wifi "linefollower", robot aan (enkel finaal)
 )
 $ErrorActionPreference = "Stop"
 $hier = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -30,9 +31,19 @@ $fqbn = "esp32:esp32:esp32s3"
 $libs = @("--library", (Join-Path $hier "lib\lf_core"), "--library", (Join-Path $hier "lib\lf_esp32"))
 
 Write-Host "== compileren: $($mappen[$Sketch])"
-arduino-cli compile --fqbn $fqbn @libs $map
+$bouw = Join-Path $env:TEMP "lf_bouw_$Sketch"
+arduino-cli compile --fqbn $fqbn @libs --output-dir $bouw $map
 if ($LASTEXITCODE -ne 0) { Write-Host "COMPILEREN MISLUKT"; exit 1 }
 if ($EnkelCompileren) { exit 0 }
+
+if ($Wifi) {
+  $bin = Get-ChildItem $bouw -Filter "*.ino.bin" | Select-Object -First 1
+  Write-Host "== uploaden via wifi naar 192.168.4.1 ($([int]($bin.Length/1024)) kB, duurt +- 20 s)"
+  curl.exe -s -S --max-time 120 -u "lf:lijnvolger2026" -F "update=@$($bin.FullName)" http://192.168.4.1/update
+  if ($LASTEXITCODE -ne 0) { Write-Host "`nWIFI-UPLOAD MISLUKT. Pc verbonden met wifi 'linefollower'? Robot aan?"; exit 1 }
+  Write-Host "`n== klaar, de robot herstart"
+  exit 0
+}
 
 if ($Poort -eq "") {
   $lijst = arduino-cli board list --format json | ConvertFrom-Json
