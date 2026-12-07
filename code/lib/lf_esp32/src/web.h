@@ -30,12 +30,12 @@ static HTTPUpdateServer updater;
 static CommandoFn commando_fn = nullptr;
 static StatusFn status_fn = nullptr;
 static const lf::Params *params = nullptr;
-static char json[2600];
+static char json[4096];
 
 // Vangt de uitvoer van een commando op (comms::schrijf) om ze als antwoord terug te sturen.
 class Opvang : public Print {
  public:
-  char buf[1400];
+  char buf[2100];          // groot genoeg voor 'get' en 'rondes' (tekstbuffer firmware = 2048)
   size_t n = 0;
   size_t write(uint8_t c) override {
     if (n < sizeof(buf) - 1) buf[n++] = (char)c;

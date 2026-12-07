@@ -30,7 +30,19 @@ def lees_params():
 
 PARAMS = lees_params()
 STAAT = dict(t=0, inv=dict(sensor=0, motorl=0, motorr=0, encl=0, encr=0), encl=0, encr=0,
-             kw=[3000.0] * 8, kz=[300.0] * 8)
+             kw=[3000.0] * 8, kz=[300.0] * 8, rondes=[], t_ronde=0.0, mn=0, msg="")
+START = time.time()
+
+
+def nep_ronde(nu):
+    """Rijdt hij: om de 6 s een rondetijd (zoals de kruispuntdetectie in de firmware)."""
+    if STAAT["t"] != 1 or nu - STAAT["t_ronde"] < 6:
+        return
+    p = {d["n"]: d["v"] for d in PARAMS}
+    t = 11.5 + 1.2 * math.sin(nu)
+    STAAT["rondes"].append(dict(nr=len(STAAT["rondes"]) + 1, t=t, len=5.2, v=5.2 / t, vbo=p["vbocht"],
+                                vre=p["vrecht"], kp=p["kp"], ki=p["ki"], kd=p["kd"], vbat=7.6))
+    STAAT["t_ronde"] = nu
 
 
 def status():
@@ -48,7 +60,11 @@ def status():
         STAAT["encl"] += 35
         STAAT["encr"] += 33
     p = {d["n"]: d["v"] for d in PARAMS}
-    return dict(t=STAAT["t"], vbat=7.62 + 0.05 * math.sin(nu / 5), vmin=p["vbatmin"], pos=round(pos, 1),
+    nep_ronde(nu)
+    r = STAAT["rondes"]
+    extra = dict(lt=r[-1]["t"] if r else 0, lb=min(x["t"] for x in r) if r else 0, ln=len(r), mn=STAAT["mn"],
+                 msg=STAAT["msg"], up=int(nu - START), rst="brownout")
+    return dict(**extra, t=STAAT["t"], vbat=7.62 + 0.05 * math.sin(nu / 5), vmin=p["vbatmin"], pos=round(pos, 1),
                 lijn=lijn, kruis=False, vl=v * 1.02, vr=v * 0.98, encl=STAAT["encl"], encr=STAAT["encr"],
                 cyc=int(p["cycle"]), cycmax=412, norm=[round(n) for n in norm], refl=[round(r) for r in refl],
                 kw=STAAT["kw"], kz=STAAT["kz"], inv=STAAT["inv"])
@@ -72,7 +88,17 @@ def commando(tekst):
         return "START\n"
     if w[0] == "stop":
         STAAT["t"] = 0
-        return "STOP (commando)\n"
+        STAAT["mn"] += 1
+        STAAT["msg"] = "STOP: commando"
+        return "STOP: commando\n"
+    if w[0] == "rondes" and len(w) > 1 and w[1] == "wis":
+        STAAT["rondes"] = []
+        return "rondes gewist\n"
+    if w[0] == "rondes":
+        r = STAAT["rondes"][-20:]
+        return "nr,tijd_s,lengte_m,v_ms,vbocht,vrecht,kp,ki,kd,vbat\n" + "".join(
+            f"{x['nr']},{x['t']:.3f},{x['len']:.2f},{x['v']:.2f},{x['vbo']:.2f},{x['vre']:.2f},{x['kp']:.4f},"
+            f"{x['ki']:.4f},{x['kd']:.4f},{x['vbat']:.2f}\n" for x in r)
     if w[0] == "cal" and len(w) > 1:
         STAAT["t"] = 0
         return "kalibratie klaar en bewaard\n"

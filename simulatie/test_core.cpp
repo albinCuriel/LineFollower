@@ -49,6 +49,38 @@ int main() {
   u = s.verwerk(r, p);
   CHECK(u.kruispunt && fabsf(u.positie_mm - 2) < 3, "kruispunt: positie %.1f", u.positie_mm);
 
+  // 4b. schuin genomen dwarslijn: de zwarte vlek groeit vanaf de lijn naar één kant (sensor 4..7 zwart).
+  //     Vroeger schoof de positie dan mee naar die kant en sloeg hij af. Moet rechtdoor blijven.
+  {
+    lf::Sensor sk;
+    meet(-2, r); sk.verwerk(r, p);
+    for (int stap = 4; stap <= 8; stap++) {        // vlek groeit: sensor 3..stap-1 zwart
+      meet(-2, r);
+      for (int i = 3; i < stap; i++) r[i] = 300;
+      lf::SensorUit uk = sk.verwerk(r, p);
+      CHECK(fabsf(uk.positie_mm + 2) < 6, "schuine dwarslijn (tot sensor %d): positie %.1f moet ~-2 blijven", stap, uk.positie_mm);
+    }
+    // uitgang: enkel de verre kant nog zwart (sensor 6,7) naast de lijn -> lijn blijven volgen
+    meet(-2, r); r[6] = 300; r[7] = 300;
+    lf::SensorUit uk = sk.verwerk(r, p);
+    CHECK(fabsf(uk.positie_mm + 2) < 6, "uitgang dwarslijn: positie %.1f moet ~-2 blijven", uk.positie_mm);
+    // scheve robot: na het kruispunt ligt de echte lijn verschoven (-24 mm), de staart van de dwarslijn
+    // ligt nog op sensor 1-2 (dichter bij de oude positie). Hij moet de echte lijn kiezen, niet de staart.
+    {
+      lf::Sensor sc;
+      meet(5, r); sc.verwerk(r, p);
+      for (int i = 0; i < 8; i++) r[i] = 300;   // kruispunt
+      sc.verwerk(r, p);
+      meet(-24, r); r[0] = 300; r[1] = 300;
+      lf::SensorUit uc = sc.verwerk(r, p);
+      CHECK(uc.positie_mm < -15, "na kruispunt: staart aan de rand gekozen i.p.v. de lijn (positie %.1f)", uc.positie_mm);
+    }
+    // tweede lijn verderop (ander stuk baan) mag de positie niet wegtrekken
+    meet(-2, r); r[0] = 300;
+    uk = sk.verwerk(r, p);
+    CHECK(fabsf(uk.positie_mm + 2) < 3 && !uk.kruispunt, "tweede lijn links: positie %.1f", uk.positie_mm);
+  }
+
   // 5. kalibratie: andere gevoeligheid per sensor geeft dezelfde positie na kalibratie
   lf::Sensor s2;
   float wit[8], zwart[8];

@@ -17,5 +17,8 @@ De ESP32-S3 maakt zijn eigen wifinetwerk (access point) **linefollower**. Wachtw
 4. Typ iets op de gsm: het verschijnt in de seriële monitor. Typ iets in de monitor: het verschijnt op de gsm.
 
 ### resultaat
-- [ ] gsm → robot
-- [ ] robot → gsm
+- [x] gsm → robot (parameters, start/stop, kalibratie via de webpagina op 192.168.4.1)
+- [x] robot → gsm (live sensorwaarden, positie, batterij, wielsnelheden 4× per seconde)
+- [x] firmware-update via wifi (OTA, `code/upload.ps1`)
+
+> Getest op 7/12/2026 op de gesoldeerde robot met de **finale firmware** (`code/finaal`), via wifi-upload (OTA): de USB-poort is na het solderen niet meer bereikbaar. De finale firmware gebruikt dezelfde pinnen en dezelfde hardwarelaag (`board.h`, `lf_esp32/hw.h`) als deze proof of concept.

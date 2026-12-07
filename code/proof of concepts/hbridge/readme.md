@@ -23,6 +23,9 @@ Volledige bedrading: [draadlijst stap 8 en 9](../../../technische%20tekeningen/e
 2. Upload `poc_hbridge`, batterij aan, SW1 aan.
 
 ### resultaat
-- [ ] links vooruit en achteruit, traploos
-- [ ] rechts vooruit en achteruit, traploos
-- [ ] beide samen
+- [x] links vooruit en achteruit, traploos (commando `motor l <duty> <ms>`, -1..1)
+- [x] rechts vooruit en achteruit, traploos (`motor r <duty> <ms>`)
+- [x] beide samen (rijden op de baan; encoders tellen beide positief bij vooruit)
+- motor links bleek op IO14 (PWMA) / IO13 (AIN1) / IO12 (AIN2) gesoldeerd: aangepast in `board.h`
+
+> Getest op 7/12/2026 op de gesoldeerde robot met de **finale firmware** (`code/finaal`), via wifi-upload (OTA): de USB-poort is na het solderen niet meer bereikbaar. De finale firmware gebruikt dezelfde pinnen en dezelfde hardwarelaag (`board.h`, `lf_esp32/hw.h`) als deze proof of concept.

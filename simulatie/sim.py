@@ -129,6 +129,7 @@ class Baan:
 
 
 START = (300.0, 57.0, 0.0)   # mm, mm, rad: onderste rechte stuk, naar rechts (zie baan_parcours3)
+STARTS = {"parcours3": START, "parcours1": (690.0, 117.8, 0.0), "parcours2": (1011.4, 370.0, 1.5708)}   # p1/p2: tussen de startstreepjes
 
 
 def rij(params=None, seed=0, mismatch=0.0, max_t=25.0, log=False, baan_obj=None):

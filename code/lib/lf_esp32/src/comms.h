@@ -14,8 +14,10 @@ static WiFiClient client;
 static char buf_s[96], buf_w[96];
 static int len_s = 0, len_w = 0;
 static Print *antwoord = &Serial;    // kanaal van het laatste commando
+static char welkom[128] = "";        // extra regel bij een nieuwe TCP-verbinding (bv. de resetreden)
 
 inline void init() {
+  Serial.setTxBufferSize(2048);      // schrijven blokkeert de regelcyclus niet zolang de buffer niet vol is
   Serial.begin(115200);
   WiFi.mode(WIFI_AP);
   WiFi.softAP(WIFI_NAAM, WIFI_WACHTWOORD);
@@ -38,6 +40,7 @@ inline char *lees_regel() {
     if (client) client.stop();
     client = server.accept();
     client.println("linefollower: verbonden. Typ 'help'.");
+    if (welkom[0]) client.print(welkom);
   }
   while (Serial.available()) {
     char c = Serial.read();

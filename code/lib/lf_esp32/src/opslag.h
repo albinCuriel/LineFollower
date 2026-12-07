@@ -5,16 +5,18 @@
 
 namespace opslag {
 
-static const uint32_t VERSIE = 2;   // verhogen als struct Params verandert -> oude data wordt genegeerd
+static const uint32_t VERSIE = 3;   // verhogen als struct Params verandert -> oude data wordt genegeerd
 
 inline bool laad(lf::Params &p, lf::Kalibratie &k) {
   Preferences pref;
   pref.begin("lf", true);
-  bool ok = pref.getUInt("versie", 0) == VERSIE &&
-            pref.getBytesLength("params") == sizeof(lf::Params) &&
-            pref.getBytesLength("kal") == sizeof(lf::Kalibratie);
+  // Nieuwe parameters komen altijd achteraan in struct Params. Oudere (kortere) bewaarde data blijft
+  // bruikbaar: de nieuwe velden houden hun standaardwaarde en de kalibratie blijft behouden.
+  size_t n = pref.getBytesLength("params");
+  bool ok = pref.getUInt("versie", 0) == VERSIE && n > 0 && n <= sizeof(lf::Params) &&
+            n % sizeof(float) == 0 && pref.getBytesLength("kal") == sizeof(lf::Kalibratie);
   if (ok) {
-    pref.getBytes("params", &p, sizeof(p));
+    pref.getBytes("params", &p, n);
     pref.getBytes("kal", &k, sizeof(k));
   }
   pref.end();

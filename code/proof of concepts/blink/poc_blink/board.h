@@ -13,7 +13,7 @@ static const uint8_t PIN_VBAT      = 9;
 static const float   VBAT_DELER    = (10.0f + 5.1f) / 5.1f;    // 8,4 V -> 2,84 V
 
 // --- TB6612FNG ---
-static const uint8_t PIN_PWMA = 12, PIN_AIN1 = 13, PIN_AIN2 = 14;   // motor links
+static const uint8_t PIN_PWMA = 14, PIN_AIN1 = 13, PIN_AIN2 = 12;   // motor links (zo gesoldeerd)
 static const uint8_t PIN_PWMB = 15, PIN_BIN1 = 16, PIN_BIN2 = 17;   // motor rechts
 static const uint8_t PIN_STBY = 18;                                 // laag = motoren uit
 static const uint32_t PWM_FREQ = 20000;  // 20 kHz: niet hoorbaar

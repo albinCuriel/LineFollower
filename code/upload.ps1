@@ -39,7 +39,7 @@ if ($EnkelCompileren) { exit 0 }
 if ($Wifi) {
   $bin = Get-ChildItem $bouw -Filter "*.ino.bin" | Select-Object -First 1
   Write-Host "== uploaden via wifi naar 192.168.4.1 ($([int]($bin.Length/1024)) kB, duurt +- 20 s)"
-  curl.exe -s -S --max-time 120 -u "lf:lijnvolger2026" -F "update=@$($bin.FullName)" http://192.168.4.1/update
+  curl.exe -s -S --max-time 120 -H "Origin: http://192.168.4.1" -u "lf:lijnvolger2026" -F "update=@$($bin.FullName)" http://192.168.4.1/update
   if ($LASTEXITCODE -ne 0) { Write-Host "`nWIFI-UPLOAD MISLUKT. Pc verbonden met wifi 'linefollower'? Robot aan?"; exit 1 }
   Write-Host "`n== klaar, de robot herstart"
   exit 0

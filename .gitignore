@@ -9,3 +9,6 @@ __pycache__/
 
 # arduino-cli build-uitvoer
 **/build/
+
+# wegwerp-testscripts en -uitvoer van de simulatie
+simulatie/_*

@@ -202,7 +202,8 @@ def stap9():
 def stap10():
     b = Blad("Stap 10: sensor QTR-8A (draden 40-50)")
     PA, OR, ZW = "#8e24aa", "#ef6c00", "#212121"
-    namen = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "LEDON", "VCC", "GND"]
+    # opdruk op de QTR-8A van links naar rechts: 8 7 6 5 4 3 2 1 LEDON VCC GND (zo komt de kabel in rij H)
+    namen = ["8", "7", "6", "5", "4", "3", "2", "1", "LEDON", "VCC", "GND"]
     doel = [esp("1"), esp("2"), esp("3"), esp("4"), esp("5"), esp("6"), esp("7"), esp("8"), esp("11"),
             "AE22", "K22"]
     lab = ["IO1", "IO2", "IO3", "IO4", "IO5", "IO6", "IO7", "IO8", "IO11", "3V3", "GND"]
@@ -223,12 +224,12 @@ def stap10():
             b.gat(d, k, f"{l} {d}", dx=0.45, fs=6)
     b.onderschrift(
         "Eerst: soldeer de jumper '3.3V BYPASS' op de QTR-8A dicht. Sensor op 3 mm van de grond (boortje 3 mm als voeler).\n"
-        "11 draadjes van de QTR komen van onderen in rij H (gat 23..33). Sensor 1 = robot LINKS (in de rijrichting).\n"
-        "40 S1 H23 -> IO1 AC12     44 S5 H27 -> IO5 AB22     48 LEDON H31 -> IO11 P22\n"
-        "41 S2 H24 -> IO2 AB12     45 S6 H28 -> IO6 AA22     49 VCC   H32 -> 3V3  AE22 (oranje)\n"
-        "42 S3 H25 -> IO3 T22      46 S7 H29 -> IO7 Z22      50 GND   H33 -> GND  K22  (zwart)\n"
-        "43 S4 H26 -> IO4 AC22     47 S8 H30 -> IO8 U22\n"
-        "S1 en S2 gaan naar de LINKSE pinrij: leg ze achter de ESP32 om (rij AG), niet voor de USB-poorten langs.\n"
+        "11 draadjes van de QTR komen van onderen in rij H (gat 23..33), in de volgorde van de opdruk: 8 7 6 5 4 3 2 1 LEDON VCC GND.\n"
+        "40 QTR-8 H23 -> IO1 AC12   44 QTR-4 H27 -> IO5 AB22   48 LEDON H31 -> IO11 P22\n"
+        "41 QTR-7 H24 -> IO2 AB12   45 QTR-3 H28 -> IO6 AA22   49 VCC   H32 -> 3V3  AE22 (oranje)\n"
+        "42 QTR-6 H25 -> IO3 T22    46 QTR-2 H29 -> IO7 Z22    50 GND   H33 -> GND  K22  (zwart)\n"
+        "43 QTR-5 H26 -> IO4 AC22   47 QTR-1 H30 -> IO8 U22\n"
+        "Draden 40 en 41 gaan naar de LINKSE pinrij: leg ze achter de ESP32 om (rij AG), niet voor de USB-poorten langs.\n"
         "Hou de strook voor de USB-poorten vrij (rij A..J, gat 13..21): daar moet de stekker in.\n"
         "TEST (finale code):  sensors   -> 'refl' is hoog op wit en laag op zwart, elke sensor apart (tape eronder schuiven)\n"
         "Reageert de verkeerde kant (tape links, waarde rechts verandert)?  invert sensor   (niet hersolderen)\n"
@@ -274,7 +275,244 @@ def stap11():
     b.bewaar("stap11_albin_telling.png", ymin=-72)
 
 
+# =================================================================== meetblad: batterijmeting nakijken
+def meten_vbat():
+    b = Blad("Meten: batterijmeting (robot toont te lage spanning)")
+    ax = b.ax
+    ROOD, PA, ZW = "#d32f2f", "#8e24aa", "#212121"
+
+    def pen(xy, kleur, nr, tekst, tx, ty):
+        ax.plot(*xy, "o", ms=16, mfc="none", mec=kleur, mew=3, zorder=9)
+        ax.annotate(f"{nr}  {tekst}", xy=xy, xytext=(tx, ty), fontsize=8.5, weight="bold", color=kleur, zorder=10,
+                    bbox=dict(boxstyle="round", fc="white", ec=kleur),
+                    arrowprops=dict(arrowstyle="->", color=kleur, lw=2))
+
+    in_p, in_m, mp, io9 = (1.2, -29.8), (1.2, -26.0), (1.2, -33.0), pt(esp("9"))
+    pen(in_p, ROOD, "A", "buck IN+  (rode pen)", 3.5, -38.5)
+    pen(mp, PA, "B", "meetpunt R1/R2  (rode pen)", 3.5, -42.5)
+    pen(io9, PA, "C", f"IO9 = {esp('9')}  (rode pen)", 24.0, -14.0)
+    pen(in_m, ZW, "zwart", "buck IN- = GND  (zwarte pen, blijft hier)", 3.5, -21.0)
+    ax.annotate("", xy=(1.2, -30.6), xytext=(1.2, -32.4),
+                arrowprops=dict(arrowstyle="<->", color="#5d4037", lw=1.2))
+    ax.text(-1.2, -31.5, "R1 10k\nbruin-zwart-\noranje", fontsize=6, color="#5d4037", ha="right", va="center")
+    ax.text(-1.2, -34.5, "R2 5,1k\ngroen-bruin-\nrood", fontsize=6, color="#5d4037", ha="right", va="center")
+    b.onderschrift(
+        "Multimeter op V (spanning), batterij erop, SW1 aan. Zwarte pen op buck IN- (GND), die blijft daar staan.\n"
+        "Rode pen achtereenvolgens op A, B en C:\n"
+        "  A  buck IN+            = batterijspanning, bv. 7,8 V\n"
+        "  B  meetpunt R1/R2      = A x 0,34, bv. 2,6 V   (de soldeerbrug tussen R1 en R2)\n"
+        "  C  IO9 (" + esp("9") + ")          = hetzelfde als B\n"
+        "\n"
+        "B goed, C fout (bv. 0 V of anders)  -> draad 12 (meetpunt -> IO9) los, koude las of verkeerd gat\n"
+        "B veel te laag (bv. 0,5 V)          -> R1/R2 verkeerd: R1 10k tussen IN+ en meetpunt, R2 5,1k tussen meetpunt en GND\n"
+        "B te hoog (bv. 5 V)                 -> R1 en R2 omgewisseld (gevaarlijk voor IO9: eerst oplossen!)\n"
+        "Alles goed, maar de gsm toont nog steeds +-2 V? -> laat het me weten (dan zit het in de firmware).")
+    b.bewaar("meten_vbat_albin_telling.png", ymin=-70)
+
+
+# =================================================================== spanningskaart: alle draden + verwachte spanning
+def spanningskaart():
+    b = Blad("Spanningskaart: elke draad + verwachte spanning t.o.v. GND (K22)")
+    ax = b.ax
+    GRIJS = "#8a8a8a"
+    BUCK = {"IN+": (1.2, -29.8), "IN-": (1.2, -26.0), "OUT+": (6.2, -29.8), "OUT-": (6.2, -26.0), "MP": (1.2, -33.0)}
+
+    def P(x):
+        return BUCK[x] if x in BUCK else (x if isinstance(x, tuple) else pt(x))
+
+    def V(x, tekst, dx=0.5, dy=0.0, ha="left"):
+        X, Y = P(x)
+        ax.plot(X, Y, "s", ms=5.5, mfc="white", mec="k", zorder=7)
+        ax.text(X + dx, Y + dy, tekst, fontsize=6.2, color=GRIJS, ha=ha, va="center", zorder=9, style="italic",
+                bbox=dict(fc="white", ec="none", pad=0.15, alpha=0.85))
+
+    def D(a, b_, kleur, nr, lw=1.6):
+        (xa, ya), (xb, yb) = P(a), P(b_)
+        ax.plot([xa, xb], [ya, yb], color=kleur, lw=lw, alpha=0.75, zorder=4, solid_capstyle="round")
+        ax.text((xa + xb) / 2, (ya + yb) / 2, str(nr), fontsize=6.5, weight="bold", ha="center", va="center",
+                color=kleur, bbox=dict(boxstyle="circle,pad=0.15", fc="white", ec=kleur, lw=0.8), zorder=8)
+
+    R, O, Z, GE, GR, PA, BL = "#d32f2f", "#ef6c00", "#212121", "#f9a825", "#2e7d32", "#8e24aa", "#1565c0"
+    # voeding en batterijmeting
+    D("IN+", "MP", R, "7/8")
+    D("MP", "R22", PA, 12)
+    D("OUT+", "AF22", O, 10)
+    D("OUT-", "AF12", Z, 11)
+    D("IN+", "AF31", R, 15)
+    D("AF31", "AH31", R, 17)
+    D("AF33", "AJ31", Z, 18)
+    D("IN-", "AO31", Z, 16)
+    D("AE22", "AI31", O, 19)
+    D("AO25", "OUT-", Z, 20)
+    # stuursignalen TB6612 -> ESP
+    for nr, a, b_, kl in ((21, "AH25", "O22", GE), (22, "AJ25", "N22", GR), (23, "AI25", "M22", GR),
+                          (24, "AN25", "Y22", GE), (25, "AL25", "X22", GR), (26, "AM25", "W22", GR),
+                          (27, "AK25", "V22", GR)):
+        D(a, b_, kl, nr, lw=1.1)
+    # sensor
+    for i in range(8):
+        D(f"H{23 + i}", esp(str(i + 1)), PA, 40 + i, lw=0.9)
+    D("H31", esp("11"), PA, 48, lw=0.9)
+    D("H32", "AE22", O, 49)
+    D("H33", "K22", Z, 50)
+    # knop
+    D("N3", esp("21"), "#00838f", 51)
+    D("P5", "L12", Z, 52)
+
+    # verwachte spanningen (batterij erop, SW1 aan, robot stil)
+    V("IN+", "VBAT 7,0-8,4", dx=-0.5, ha="right")
+    V("IN-", "0", dx=-0.5, ha="right")
+    V("OUT+", "3,3")
+    V("OUT-", "0")
+    V("MP", "2,4-2,8 (VBATx0,34)", dx=-0.5, ha="right")
+    V("R22", "IO9: 2,4-2,8 (= meetpunt)")
+    V("AF22", "3,3", dy=0.4)
+    V("AE22", "3,3", dy=-0.4)
+    V("AF12", "0", dx=-0.5, ha="right")
+    V("K22", "0 (GND)")
+    V("L12", "0", dx=-0.5, ha="right")
+    V("AD22", "RST 3,3")
+    V("AF31", "VBAT", dy=0.5)
+    V("AH31", "VM = VBAT")
+    V("AF33", "0", dy=0.5)
+    V("AI31", "VCC 3,3")
+    V("AJ31", "0")
+    V("AO31", "0")
+    V("AO25", "0", dx=-0.5, ha="right")
+    V("AK25", "STBY 0 stil / 3,3 rijden", dx=-0.5, ha="right")
+    for c in ("AH25", "AI25", "AJ25", "AL25", "AM25", "AN25"):
+        V(c, "0", dx=-0.5, ha="right")
+    for i in range(8):
+        X, Y = pt(f"H{23 + i}")
+        ax.plot(X, Y, "s", ms=5.5, mfc="white", mec="k", zorder=7)
+    ax.text(26.5, -6.0, "sensoren H23..H30: 0,1-3,3 (wit/zwart)", fontsize=6.2, color=GRIJS, ha="center",
+            style="italic")
+    V("H31", "LEDON 3,3", dy=1.6, dx=0, ha="center")
+    V("H32", "3,3", dy=-1.0, dx=0, ha="center")
+    V("H33", "0", dy=-1.0, dx=0.3)
+    V("N3", "3,3 / 0 ingedrukt", dx=-0.5, dy=0.5, ha="left")
+    V("P5", "0", dx=-0.5, ha="right")
+    V(esp("21"), "IO21 3,3 (knop los)", dx=-0.5, ha="right")
+    for g in ("39", "40", "41", "42"):
+        V(esp(g), f"IO{g} enc: 0 of 3,3", dx=-0.5, ha="right")
+    ax.text(20.0, -44.5, "encoders: VCC 3,3 / GND 0 (aan buck OUT)\nmotordraden AO1..BO2: 0 als de robot stilstaat",
+            fontsize=6.2, color=GRIJS, ha="center", style="italic")
+    b.onderschrift(
+        "Grijs schuin = verwachte spanning in volt. Batterij erop, SW1 aan, robot STIL. ZWARTE PEN OP K22 (GND van de ESP).\n"
+        "Draden zijn recht getekend (enkel begin- en eindgat tellen); buck en R1/R2 staan op hun plek uit je vorige tekeningen.\n"
+        "Gevaarlijk (meteen SW1 uit):  meer dan 3,6 V op een ESP-pin (kolom 12 of 22)  |  VBAT op 3V3 (AE22/AF22)\n"
+        "                              iets anders dan 0 V tussen K22, AF12, buck IN- en buck OUT- (alle GND moeten gelijk zijn)\n"
+        "Meet eerst de GND's: zwart op K22, rood op buck IN-, buck OUT-, AF12, AO31  -> overal 0 V.")
+    b.bewaar("spanningskaart_albin_telling.png", ymin=-68)
+
+
+# =================================================================== controle: 1 pagina per draadgroep
+KL = {"VBAT": "#d32f2f", "3V3": "#ef6c00", "GND": "#212121", "MEET": "#8e24aa", "PWM": "#f9a825",
+      "RICHTING": "#2e7d32", "KNOP": "#00838f"}
+UITLEG_KL = [("VBAT", "rood = batterij 7-8,4 V"), ("3V3", "oranje = 3,3 V"), ("GND", "zwart = GND 0 V"),
+             ("MEET", "paars = meet-/sensorsignaal"), ("PWM", "geel = PWM-signaal"),
+             ("RICHTING", "groen = richting / STBY"), ("KNOP", "blauwgroen = knop")]
+BUCKP = {"IN+": (1.2, -29.8), "IN-": (1.2, -26.0), "OUT+": (6.2, -29.8), "OUT-": (6.2, -26.0), "meetpunt": (1.2, -33.0)}
+# (groep, nr, van, naar, soort)
+CTRL_DRADEN = [
+    (1, "7+8", "IN+", "meetpunt", "VBAT"), (1, 12, "meetpunt", "R22", "MEET"),
+    (1, 10, "OUT+", "AF22", "3V3"), (1, 11, "OUT-", "AF12", "GND"),
+    (2, 15, "IN+", "AF31", "VBAT"), (2, 17, "AF31", "AH31", "VBAT"), (2, 16, "IN-", "AO31", "GND"),
+    (2, 18, "AF33", "AJ31", "GND"), (2, 19, "AE22", "AI31", "3V3"), (2, 20, "AO25", "OUT-", "GND"),
+    (3, 21, "AH25", "O22", "PWM"), (3, 22, "AJ25", "N22", "RICHTING"), (3, 23, "AI25", "M22", "RICHTING"),
+    (3, 24, "AN25", "Y22", "PWM"), (3, 25, "AL25", "X22", "RICHTING"), (3, 26, "AM25", "W22", "RICHTING"),
+    (3, 27, "AK25", "V22", "RICHTING"),
+    (4, 49, "H32", "AE22", "3V3"), (4, 50, "H33", "K22", "GND"), (4, 48, "H31", esp("11"), "MEET"),
+] + [(4, 40 + i, f"H{23 + i}", esp(str(i + 1)), "MEET") for i in range(8)] + [
+    (5, 51, "N3", esp("21"), "KNOP"), (5, 52, "P5", "L12", "GND"),
+]
+# (groep, punt, spanning, kant)
+CTRL_V = [
+    (1, "IN+", "IN+  7-8,4 V", "l"), (1, "IN-", "IN-  0 V", "l"), (1, "OUT+", "OUT+ 3,3 V", "r"),
+    (1, "OUT-", "OUT- 0 V", "r"), (1, "meetpunt", "meetpunt 2,4-2,8 V", "l"), (1, "R22", "IO9  2,4-2,8 V", "r"),
+    (1, "AF22", "3V3  3,3 V", "r"), (1, "AF12", "GND  0 V", "l"), (1, "K22", "GND  0 V (zwarte pen)", "r"),
+    (2, "AF31", "C1+  7-8,4 V", "l"), (2, "AH31", "VM  7-8,4 V", "r"), (2, "AF33", "C1-  0 V", "r"),
+    (2, "AJ31", "GND  0 V", "r"), (2, "AO31", "GND  0 V", "r"), (2, "AE22", "3V3  3,3 V", "l"),
+    (2, "AI31", "VCC  3,3 V", "r"), (2, "AO25", "GND  0 V", "l"), (2, "IN+", "IN+  7-8,4 V", "l"),
+    (2, "IN-", "IN-  0 V", "l"), (2, "OUT-", "OUT- 0 V", "r"),
+    (3, "AH25", "PWMA 0 V", "l"), (3, "AI25", "AIN2 0 / 3,3", "l"), (3, "AJ25", "AIN1 0 / 3,3", "l"),
+    (3, "AK25", "STBY 0 (stil)", "l"), (3, "AL25", "BIN1 0 / 3,3", "l"), (3, "AM25", "BIN2 0 / 3,3", "l"),
+    (3, "AN25", "PWMB 0 V", "l"),
+    (4, "H31", "LEDON 3,3", "t"), (4, "H32", "VCC 3,3", "t"), (4, "H33", "GND 0", "t"), (4, "K22", "GND 0 V", "r"),
+    (4, "AE22", "3V3  3,3 V", "r"),
+    (5, "N3", "knop 3,3 V (los) / 0 V (ingedrukt)", "l"), (5, "P5", "knop 0 V", "l"),
+    (5, esp("21"), "IO21 3,3 V / 0 V ingedrukt", "r"), (5, "L12", "GND 0 V", "r"),
+]
+CTRL_TITEL = {1: "Controle 1/5: voeding ESP + batterijmeting (draden 7-12)",
+              2: "Controle 2/5: voeding H-brug + C1 (draden 15-20)",
+              3: "Controle 3/5: stuursignalen H-brug (draden 21-27)",
+              4: "Controle 4/5: sensor QTR-8A (draden 40-50)",
+              5: "Controle 5/5: start/stop-knop (draden 51-52)"}
+CTRL_TIP = {
+    1: "Meet meetpunt en IO9 (R22): moeten GELIJK zijn. IO9 veel hoger (bv. 8 V)? Draad 12 zit aan IN+ i.p.v. het meetpunt: SW1 UIT!",
+    2: "C1: streep (-) in AF33. VM en C1+ = batterij. Alle GND's 0 V. VCC (AI31) 3,3 V, nooit batterijspanning.",
+    3: "Robot stil: PWMA/PWMB en STBY 0 V. Doorbellen (piep) zonder batterij: elk gat links <-> zijn ESP-gat rechts.",
+    4: "VCC H32 = 3,3 V en GND H33 = 0 V. H32 en H33 liggen naast elkaar: geen tinbrug! Sensoren: 0,1-3,3 V (wit/zwart).",
+    5: "Druk de knop in: IO21 gaat van 3,3 V naar 0 V. Blijft het altijd 0 V? Verkeerde pootjes (niet schuin).",
+}
+
+
+def controle(groep):
+    b = Blad(CTRL_TITEL[groep])
+    ax = b.ax
+
+    def P(x):
+        return BUCKP[x] if x in BUCKP else pt(x)
+
+    for i, (g, nr, a, z, soort) in enumerate(CTRL_DRADEN):   # eerdere groepen lichtgrijs, deze groep in kleur
+        if g > groep:
+            continue
+        (xa, ya), (xb, yb) = P(a), P(z)
+        nu = g == groep
+        kleur = KL[soort] if nu else "#cfcfcf"
+        ax.plot([xa, xb], [ya, yb], color=kleur, lw=2.6 if nu else 1.2, zorder=5 if nu else 3,
+                solid_capstyle="round")
+        if nu:
+            for x, y in ((xa, ya), (xb, yb)):
+                ax.plot(x, y, "s", ms=7, mfc=kleur, mec="k", zorder=7)
+            f = 0.4 + 0.2 * (i % 2)          # nummers van draden met hetzelfde eindpunt niet op elkaar
+            ax.text(xa + f * (xb - xa), ya + f * (yb - ya), str(nr), fontsize=8, weight="bold", ha="center", va="center",
+                    color=kleur, bbox=dict(boxstyle="circle,pad=0.2", fc="white", ec=kleur, lw=1.2), zorder=8)
+    for g, p_, tekst, kant in CTRL_V:
+        if g != groep:
+            continue
+        x, y = P(p_)
+        dx, dy, ha = {"l": (-0.6, 0, "right"), "r": (0.6, 0, "left"), "t": (0, 1.7, "center")}[kant]
+        ax.text(x + dx, y + dy, tekst, fontsize=7.5, color="#616161", ha=ha, va="center", zorder=9,
+                style="italic", weight="bold", rotation=90 if kant == "t" else 0,
+                bbox=dict(fc="white", ec="#bdbdbd", lw=0.5, pad=0.25, boxstyle="round"))
+    # legende
+    for i, (s, t) in enumerate(UITLEG_KL):
+        ax.plot([35.2, 36.4], [-20 - 1.4 * i] * 2, color=KL[s], lw=3)
+        ax.text(36.7, -20 - 1.4 * i, t, fontsize=6.5, va="center")
+    ax.plot([35.2, 36.4], [-20 - 1.4 * 7] * 2, color="#cfcfcf", lw=2)
+    ax.text(36.7, -20 - 1.4 * 7, "lichtgrijs = vorige controle", fontsize=6.5, va="center")
+    ax.set_xlim(-6, 46)
+    b.onderschrift(
+        "Batterij erop, SW1 aan, robot stil. Multimeter op V. ZWARTE PEN OP K22 (GND, voorste pin rechter pinrij).\n"
+        "Rode pen op elk vierkantje: het grijze getal is wat je moet meten.\n"
+        "Draden zijn recht getekend: enkel het begin- en eindgat tellen, niet de route.\n"
+        + CTRL_TIP[groep] + "\nMeer dan 3,6 V op een ESP-pin (kolom 12 of 22)?  Meteen SW1 uit.")
+    b.bewaar(f"controle_{groep}_albin_telling.png", ymin=-68)
+
+
 if __name__ == "__main__":
+    import sys
+    if "controle" in sys.argv:
+        for g in range(1, 6):
+            controle(g)
+        sys.exit()
+    if "meten" in sys.argv:
+        meten_vbat()
+        sys.exit()
+    if "kaart" in sys.argv:
+        spanningskaart()
+        sys.exit()
     stap9()
     stap10()
     stap11()

@@ -25,13 +25,13 @@ inline void sensoren_init() {
   digitalWrite(PIN_LEDON, HIGH);
 }
 
-inline void sensoren_lees(float refl[lf::N_SENSOR], bool led_diff) {
+inline void sensoren_lees(float refl[lf::N_SENSOR], bool led_diff, uint32_t wacht_us) {
   if (led_diff) {
     digitalWrite(PIN_LEDON, LOW);
-    delayMicroseconds(80);                 // fototransistor laten uitzwingen
+    delayMicroseconds(wacht_us);           // fototransistor laten uitzwingen (traag: ±0,4 ms)
     for (int i = 0; i < lf::N_SENSOR; i++) adc_uit[i] = analogRead(PIN_SENSOR[i]);
     digitalWrite(PIN_LEDON, HIGH);
-    delayMicroseconds(80);
+    delayMicroseconds(wacht_us);
   }
   for (int i = 0; i < lf::N_SENSOR; i++) adc_aan[i] = analogRead(PIN_SENSOR[i]);
   for (int i = 0; i < lf::N_SENSOR; i++)

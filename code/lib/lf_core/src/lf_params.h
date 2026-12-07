@@ -13,24 +13,25 @@ static const float WIEL_D_M = 0.032f;          // Pololu wiel 32x7
 static const float SPOOR_M = 0.099f;           // afstand tussen de wielmiddens
 static const float TELLEN_PER_TOER = 280.0f;   // 7 PPR x 4 (kwadratuur) x 10:1
 
-// Standaardwaarden = resultaat van simulatie/sim.py tune (90 % van de snelheid, 19/10/2026).
+// Standaardwaarden = veilige startwaarden, getest op de echte robot (7/12/2026): ±0,35 m/s.
+// De snellere presets (webpagina) gaan van hier stap voor stap omhoog; sim.py tune = tot 2,1 m/s.
 struct Params {
   // --- basis (cursus)
-  float cyclus_us   = 1000;   // regelcyclus in microseconden
+  float cyclus_us   = 2000;   // regelcyclus in microseconden (gemeten 7/12: meten+rekenen duurt ±1900 us)
   float debug       = 0;      // 1 = meetwaarden doorsturen
   // --- lijnregeling: fout = lijnpositie in mm (+ = lijn links), uitgang = snelheidsverschil in m/s
-  float kp          = 0.0267f;
-  float ki          = 0.0214f;
-  float kd          = 0.00145f;
+  float kp          = 0.025f;
+  float ki          = 0;        // I-term gaf windup (wegdrijven) op de echte robot
+  float kd          = 0.002f;
   float d_filter    = 0.5f;   // 0..1, laagdoorlaat op de D-term (1 = geen filter)
   // --- snelheidsprofiel (m/s)
-  float v_bocht     = 0.74f;   // snelheid in bochten
-  float v_recht     = 2.1f;   // snelheid op rechte stukken (boost)
+  float v_bocht     = 0.3f;    // snelheid in bochten
+  float v_recht     = 0.4f;   // snelheid op rechte stukken (boost)
   float e_recht     = 7.7f;   // |fout| kleiner dan dit (mm) = rechtdoor
-  float e_bocht     = 23.6f;   // |fout| groter dan dit (mm) = bocht -> meteen remmen naar v_bocht
+  float e_bocht     = 15;      // |fout| groter dan dit (mm) = bocht -> meteen remmen naar v_bocht
   float d_rem       = 171;    // |fout| groeit sneller dan dit (mm/s) = bocht komt eraan -> remmen
   float t_boost     = 0.15f;  // tijd (s) rechtdoor voor de boost begint
-  float a_boost     = 7.3f;   // versnelling bij boosten (m/s^2)
+  float a_boost     = 2;       // versnelling bij boosten (m/s^2)
   // --- wielsnelheidsregeling (encoders)
   float kp_v        = 0.6f;   // duty per m/s fout
   float ki_v        = 8.0f;   // duty per (m/s * s)
@@ -38,8 +39,20 @@ struct Params {
   float encoders    = 1;      // 0 = geen encoders: enkel voorwaartse sturing
   // --- veiligheid / sensor
   float vbat_min    = 6.6f;   // onder deze spanning stoppen (3,3 V per cel)
-  float lijn_drempel= 350;    // genormaliseerde waarde (0..1000) waaronder een sensor "wit" is
+  float lijn_drempel= 250;    // genormaliseerde waarde (0..1000) waaronder een sensor "wit" is
   float led_diff    = 1;      // 1 = meten met IR-leds aan en uit (omgevingslicht wegfilteren)
+  float led_wacht_us= 400;    // wachten na leds aan/uit: de fototransistoren van de QTR-8A zijn traag (80 us was te kort)
+  float achtergrond = 1;      // 1 = papierkleur (mediaan van de 8 sensoren) aftrekken; NIEUWE velden altijd achteraan
+  // --- leerstand: snelheid zelf opdrijven zolang hij de lijn houdt (standaard UIT)
+  float leer        = 0;      // 1 = baan leren en snelheid per stuk plannen (lf_kaart.h)
+  float leer_afstand= 2.0f;   // a_rem: remvertraging voor de bochten in het plan (m/s^2) (naam historisch)
+  float leer_stap   = 0.03f;  // na een foutloze ronde zoveel sneller (0.03 = 3 %)
+  float leer_max    = 1.5f;   // nooit sneller dan dit (m/s)
+  // --- rondetijden (kruispuntdetectie): 2x een kruispunt passeren = 1 ronde
+  float kruisronde  = 2;      // kruispuntdoorgangen per ronde (0 = rondetijden uit)
+  float autosnel    = 0;      // zonder leerstand: na elke foutloze ronde zoveel sneller (0,03 = 3 %); 0 = uit
+  float baanlengte  = 4.144f; // echte lengte van het parcours (m, uit de pdf) voor m/s en punten; 0 = encoders
+  float zigzag      = 0;      // snelle S-bochten (zigzag): zachter sturen binnen zoveel mm (0 = uit)
 };
 
 struct Kalibratie {
@@ -65,7 +78,7 @@ static const ParamDef PARAM_DEFS[] = {
   {"ebocht",   &Params::e_bocht,     0, 40,      "bocht als |fout| > (mm)"},
   {"drem",     &Params::d_rem,       0, 5000,    "remmen als |dfout/dt| > (mm/s)"},
   {"tboost",   &Params::t_boost,     0, 2,       "wachttijd boost (s)"},
-  {"aboost",   &Params::a_boost,     0, 50,      "versnelling boost (m/s2)"},
+  {"aboost",   &Params::a_boost,     0.5f, 50,      "versnelling boost (m/s2)"},
   {"kpv",      &Params::kp_v,        0, 10,      "P wielsnelheid"},
   {"kiv",      &Params::ki_v,        0, 100,     "I wielsnelheid"},
   {"vpervolt", &Params::v_per_volt,  0.05f, 2,   "wielsnelheid per volt"},
@@ -73,6 +86,16 @@ static const ParamDef PARAM_DEFS[] = {
   {"vbatmin",  &Params::vbat_min,    5, 8.4f,    "minimum batterijspanning"},
   {"drempel",  &Params::lijn_drempel,0, 1000,    "drempel lijn gezien"},
   {"leddiff",  &Params::led_diff,    0, 1,       "meten met leds aan/uit"},
+  {"ledwacht", &Params::led_wacht_us,20, 3000,   "wachttijd na leds schakelen (us)"},
+  {"achtergrond", &Params::achtergrond, 0, 1,    "papierkleur aftrekken"},
+  {"leer",     &Params::leer,        0, 1,       "baan leren + plannen"},
+  {"arem",     &Params::leer_afstand,0.5f, 15,   "leer: remvertraging (m/s2)"},
+  {"leerstap", &Params::leer_stap,   0.005f, 0.2f, "leer: sneller per ronde"},
+  {"leermax",  &Params::leer_max,    0.3f, 4,    "leer: max snelheid (m/s)"},
+  {"kruisronde", &Params::kruisronde, 0, 10,    "kruispunten per ronde (0 = uit)"},
+  {"autosnel", &Params::autosnel,   0, 0.1,   "na foutloze ronde sneller (0.03 = 3%, 0 = uit)"},
+  {"zigzag", &Params::zigzag,       0, 20,    "zigzag: zachter sturen binnen zoveel mm (0 = uit)"},
+  {"baanlengte", &Params::baanlengte, 0, 20, "echte parcourslengte m (p1 4.144, p2 4.018, p3 6.396; 0 = encoders)"},
 };
 static const int N_PARAMS = sizeof(PARAM_DEFS) / sizeof(PARAM_DEFS[0]);
 

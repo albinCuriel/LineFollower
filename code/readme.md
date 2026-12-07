@@ -20,11 +20,12 @@ Testen op de robot gebeurt per bouwstap (zie de testtabel in [finaal](finaal/rea
 | Map / bestand | Inhoud | Status |
 |---|---|---|
 | [board.h](board.h) | pinverdeling: de enige plaats om pinnen te wijzigen | klaar |
-| [lib](lib/readme.md) | `lf_core` (regelkern, ook gebruikt door de simulatie) + `lf_esp32` (hardwarelaag) | klaar, 133 unit tests |
+| [lib](lib/readme.md) | `lf_core` (regelkern + leerstand, ook gebruikt door de simulatie) + `lf_esp32` (hardwarelaag) | klaar, 140 unit tests |
 | [proof of concepts](proof%20of%20concepts/readme.md) | 5 kleine programma's die elk één onderdeel testen (blink, sensor, H-brug, interrupt, wifi) | compileren |
-| [upload.ps1](upload.ps1) | compileert en uploadt een sketch: `.\upload.ps1 finaal -Monitor` | PowerShell |
+| [upload.ps1](upload.ps1) | compileert en uploadt een sketch: `.\upload.ps1 finaal -Monitor`, of via wifi: `.\upload.ps1 finaal -Wifi` | PowerShell |
 | [basis](basis/readme.md) | basisprogramma volgens de cursus: commando's, flash, cyclus, interrupt, wifi | compileert |
-| [finaal](finaal/readme.md) | volledige linefollower: kalibratie, PID, boost/rem, encoders, testcommando's per bouwstap | compileert |
+| [finaal](finaal/readme.md) | volledige linefollower: kalibratie, PID, boost/rem, encoders, leerstand (baankaart), testcommando's per bouwstap | compileert |
+| [web](web/readme.md) | bedieningspagina voor de gsm (zit in de firmware) | klaar |
 | [sync_board.py](sync_board.py) | kopieert `board.h` naar de sketchmappen en `lib/lf_esp32` | `py -3 sync_board.py` |
 
 De parameters zijn vooraf afgesteld in de [simulatie](../simulatie/readme.md), die dezelfde `lf_core`-code gebruikt.
